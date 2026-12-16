@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guruji</title>
+<style>
+  :root {
+    --sky-top: #14213A; --sky-bottom: #0E1830;
+    --ink: #E8EEF6; --quiet: #8E9DB5; --line: #2A3A58;
+    --pearl: #D6E4F0; --aqua: #5ED3CF; --lilac: #B7A4F2; --gold: #F2B45A; --rose: #F0908C;
+    --font: "Nirmala UI", "Noto Sans Devanagari", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(120% 90% at 50% 38%, #1C2D4D 0%, var(--sky-top) 45%, var(--sky-bottom) 100%);
+    color: var(--ink); font: 400 17px/1.55 var(--font);
+    display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); overflow: hidden;
+  }
+  header, footer { display: flex; align-items: center; justify-content: space-between; padding: 18px 26px; }
+  .name { font-size: 20px; font-weight: 600; letter-spacing: .01em; }
+  .name small { color: var(--quiet); font-weight: 400; font-size: 14px; margin-left: 10px; }
+  .status { white-space: nowrap; color: var(--quiet); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #56627A; transition: background .3s; }
+  .status[data-on="true"] .dot { background: var(--aqua); box-shadow: 0 0 10px var(--aqua); }
+
+  main { display: grid; place-items: center; align-content: center; gap: 10px; padding: 0 20px; min-height: 0; }
+  .stage { position: relative; width: min(64vmin, 460px); aspect-ratio: 1; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .orb-button {
+    position: absolute; inset: 22%; border-radius: 50%; border: 0; background: transparent; cursor: pointer;
+    color: #13203A; font: 600 18px/1.2 var(--font);
+  }
+  .orb-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; }
+  .orb-button span { opacity: 0; transition: opacity .3s; }
+  body[data-state="idle"] .orb-button span { opacity: 1; }
+  .state { color: var(--quiet); font-size: 15px; min-height: 24px; text-align: center; max-width: 40ch; }
+  .caption {
+    max-width: 40ch; height: 3em; text-align: center; font-size: clamp(18px, 2.3vw, 22px); line-height: 1.5;
+    overflow: hidden;
+    transition: color .4s, opacity .25s;
+  }
+  .caption.out { opacity: 0; }
+  .caption .w { opacity: .25; transition: opacity .18s; }
+  .caption .w.on { opacity: 1; }
+  .caption[data-who="user"] { color: var(--aqua); }
+  .caption[data-who="bot"] { color: #F6D7A6; }
+  .caption .cut { color: var(--rose); }
+
+  footer { font-size: 14px; color: var(--quiet); gap: 16px; }
+  .composer {
+    flex: 0 1 460px; display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 18px;
+    border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .03);
+    transition: border-color .2s;
+  }
+  .composer:focus-within { border-color: #5B72A0; }
+  .composer input {
+    flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--ink);
+    font: 16px/1.4 var(--font);
+  }
+  .composer input::placeholder { color: #6E7E99; }
+  .send {
+    width: 34px; height: 34px; flex: none; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--gold); color: #13203A; display: grid; place-items: center;
+    opacity: .35; transition: opacity .2s;
+  }
+  .send svg { width: 16px; height: 16px; }
+  .composer.has-text .send { opacity: 1; }
+  .send:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .toggle {
+    background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 999px;
+    padding: 7px 16px; font: inherit; cursor: pointer;
+  }
+  .toggle:hover { border-color: #4A5E86; }
+  .toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .speed b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  body { transition: padding-left .45s cubic-bezier(.2, .8, .2, 1); }
+  body.side-open { padding-left: var(--side); }
+  :root { --side: min(380px, 32vw); }
+  .drawer {
+    position: fixed; top: 0; left: 0; bottom: 0; width: var(--side); overflow-y: auto;
+    padding: 22px 20px 28px; background: rgba(12, 20, 38, .72); border-right: 1px solid var(--line);
+    backdrop-filter: blur(14px); transform: translateX(-102%); visibility: hidden;
+    transition: transform .45s cubic-bezier(.2, .8, .2, 1), visibility 0s .45s;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .drawer[data-open="true"] { transform: none; visibility: visible; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .close {
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: none;
+    color: var(--quiet); cursor: pointer; font: 18px/1 var(--font);
+  }
+  .close:hover { color: var(--ink); }
+  .close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  @media (max-width: 900px) {   /* small screens: the sidebar floats over the page instead of pushing it */
+    :root { --side: min(360px, 88vw); }
+    body.side-open { padding-left: 0; }
+    .drawer { background: rgba(12, 20, 38, .96); }
+  }
+  .drawer h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--quiet); }
+  .empty { color: var(--quiet); }
+  .msg { max-width: 90%; font-size: 15px; padding: 10px 14px; border-radius: 16px; line-height: 1.5; }
+  .msg.user { align-self: flex-end; background: rgba(94, 211, 207, .10); border: 1px solid rgba(94, 211, 207, .28); }
+  .msg.bot { align-self: flex-start; background: rgba(242, 180, 90, .09); border: 1px solid rgba(242, 180, 90, .26); }
+  .msg .cut { color: var(--rose); font-size: 14px; }
+  .hint { color: var(--quiet); font-size: 13px; align-self: center; }
+
+  @media (max-width: 560px) {
+    header, footer { padding: 14px 16px; }
+    .name small { display: none; }
+    footer { flex-wrap: wrap; }
+    .composer { order: -1; flex: 1 1 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer, .caption, body { transition: none; }
+  }
+</style>
+</head>
+<body data-state="idle">
+<header>
+  <div class="name">Guruji<small>talk freely in Hindi, Nepali or English</small></div>
+  <div class="status" id="conn" data-on="false"><span class="dot"></span><span id="conn-text">Not connected</span></div>
+</header>
+
+<main>
+  <div class="stage">
+    <canvas id="orb" aria-hidden="true"></canvas>
+    <button class="orb-button" id="talk" aria-label="Start talking with Guruji"><span>Tap to talk</span></button>
+  </div>
+  <div class="state" id="state" aria-live="polite">Talk or type. Interrupt him any time.</div>
+  <div class="caption" id="caption" aria-live="polite"></div>
+</main>
+
+<footer>
+  <button class="toggle" id="history-toggle" aria-expanded="false" aria-controls="drawer">Conversation</button>
+  <form class="composer" id="composer" autocomplete="off">
+    <input id="typed" placeholder="Or type to Guruji…" aria-label="Type a message to Guruji" maxlength="500">
+    <button class="send" type="submit" aria-label="Send">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
+    </button>
+  </form>
+  <div class="speed" title="Time from when you stop talking to Guruji's first sound">Reply in <b id="m-resp">–</b></div>
+</footer>
+
+<section class="drawer" id="drawer" data-open="false" aria-label="Conversation">
+  <div class="drawer-head"><h2>Conversation</h2><button class="close" id="history-close" aria-label="Close conversation">×</button></div>
+  <div class="empty" id="empty">Nothing yet. Tap the light to talk, or type below.</div>
+</section>
+
+<script>
+const WORKLET = `
+class Capture extends AudioWorkletProcessor {
+  constructor() { super(); this.ratio = sampleRate / 16000; this.acc = 0; this.sum = 0; this.n = 0; this.out = []; }
+  process(inputs) {
+    const ch = inputs[0][0];
+    if (!ch) return true;
+    let level = 0;
+    for (let i = 0; i < ch.length; i++) {       // resample to 16 kHz (pass-through in a 16 kHz context)
+      this.sum += ch[i]; this.n++; this.acc += 1;
+      level = Math.max(level, Math.abs(ch[i]));
+      if (this.acc >= this.ratio) { this.out.push(this.sum / this.n); this.sum = 0; this.n = 0; this.acc -= this.ratio; }
+    }
+    if (this.out.length >= 320) {                // 20 ms frames
+      const f = new Int16Array(this.out.splice(0, 320).map(v => Math.max(-1, Math.min(1, v)) * 32767));
+      this.port.postMessage({ pcm: f.buffer, level }, [f.buffer]);
+    }
+    return true;
+  }
+}
+class Player extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.q = []; this.pos = 0; this.step = 24000 / sampleRate;
+    this.gain = 1; this.target = 1; this.fadeOut = false; this.played = {}; this.tick = 0; this.peak = 0;
+    this.port.onmessage = (e) => {
+      const m = e.data;
+      if (m.push) this.q.push({ id: m.id, d: m.push });
+      else if (m.gain !== undefined) this.target = m.gain;
+      else if (m.stop !== undefined) { this.stopId = m.stop; this.fadeOut = true; }
+    };
+  }
+  process(_, outputs) {
+    const out = outputs[0][0];
+    const fadeStep = 1 / (0.08 * sampleRate);   // 80 ms fade
+    for (let i = 0; i < out.length; i++) {
+      if (this.fadeOut) {
+        this.gain -= fadeStep;
+        if (this.gain <= 0) {
+          const head = this.q[0];
+          this.q = this.q.filter(it => it.id !== this.stopId);   // drop the interrupted reply, keep clips
+          if (this.q[0] !== head) this.pos = 0;
+          this.gain = 0; this.fadeOut = false; this.target = 1;
+        }
+      } else this.gain += (this.target - this.gain) * 0.002;
+      const it = this.q[0];
+      if (!it) { out[i] = 0; continue; }
+      const k = Math.floor(this.pos), f = this.pos - k;
+      const a = it.d[k] || 0, b = it.d[k + 1] || a;
+      out[i] = (a + (b - a) * f) * Math.max(0, this.gain);
+      this.peak = Math.max(this.peak, Math.abs(out[i]));
+      this.pos += this.step;
+      if (it.id) this.played[it.id] = (this.played[it.id] || 0) + this.step;
+      if (this.pos >= it.d.length) { this.q.shift(); this.pos = 0; }
+    }
+    if (++this.tick % 8 === 0) {
+      for (const id in this.played) this.port.postMessage({ id: +id, played: Math.floor(this.played[id]) });
+      this.port.postMessage({ level: this.peak });
+      this.peak = 0;
+    }
+    return true;
+  }
+}
+registerProcessor('capture', Capture);
+registerProcessor('player', Player);
+`;
+
+const $ = (id) => document.getElementById(id);
+const talk = $('talk'), stateEl = $('state'), caption = $('caption'), drawer = $('drawer');
+const STATES = {
+  listening:     { text: 'Listening',  color: '#D6E4F0' },
+  user_speaking: { text: 'Listening',  color: '#5ED3CF' },
+  pre_reply:     { text: 'Thinking',   color: '#B7A4F2' },
+  bot_speaking:  { text: 'Speaking',   color: '#F2B45A' },
+  overlap:       { text: 'Listening',  color: '#F0908C' },
+  idle:          { text: 'Talk or type. Interrupt him any time.', color: '#9FB6F5' },
+};
+let ctx, ctxIn, cap, ws, mic, player, running = false, state = 'idle';
+let userBubble = null, botBubbles = {}, stopped = new Set(), lats = [];
+let micLevel = 0, botLevel = 0;
+
+// ---------------- the orb ------------------------------------------------------------------------------
+const canvas = $('orb'), g = canvas.getContext('2d');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+let rgb = hexToRgb(STATES.idle.color), energy = 0;
+
+function drawOrb(t) {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+
+  const target = hexToRgb((STATES[state] || STATES.idle).color);
+  rgb = rgb.map((c, i) => c + (target[i] - c) * 0.06);                 // colours drift, never jump
+  const voice = state === 'bot_speaking' ? botLevel : (state === 'user_speaking' || state === 'overlap') ? micLevel : 0;
+  energy += (Math.min(1, voice * 3.2) - energy) * 0.18;
+  const breath = reduceMotion ? 0 : Math.sin(t / 1400) * 0.025;       // slow breathing when idle
+  const cx = w / 2, cy = h / 2, base = w * 0.25 * (1 + breath + energy * 0.12);
+  const [r, gg, b] = rgb.map(Math.round), col = (a) => `rgba(${r},${gg},${b},${a})`;
+
+  const halo = g.createRadialGradient(cx, cy, base * 0.5, cx, cy, base * 1.95);  // outer glow
+  halo.addColorStop(0, col(0.38 + energy * 0.3)); halo.addColorStop(0.45, col(0.12 + energy * 0.1)); halo.addColorStop(1, col(0));
+  g.fillStyle = halo; g.fillRect(0, 0, w, h);
+
+  for (let layer = 0; layer < 3; layer++) {                            // three soft, living rims
+    const amp = reduceMotion ? 0 : base * (0.008 + energy * 0.11) * (1 - layer * 0.25);
+    g.beginPath();
+    for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 90) {
+      const wobble = Math.sin(a * 3 + t / (700 - layer * 120)) + 0.6 * Math.sin(a * 5 - t / (540 + layer * 90));
+      const rad = base * (1 - layer * 0.07) + amp * wobble;
+      const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+      a === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+    }
+    const body = g.createRadialGradient(cx - base * 0.3, cy - base * 0.35, base * 0.05, cx, cy, base * 1.05);
+    body.addColorStop(0, `rgba(255,255,255,${0.55 - layer * 0.15})`);
+    body.addColorStop(0.45, col(0.85 - layer * 0.2));
+    body.addColorStop(1, col(0.15));
+    g.fillStyle = body; g.globalAlpha = layer === 0 ? 1 : 0.55; g.fill(); g.globalAlpha = 1;
+  }
+  micLevel *= 0.92; botLevel *= 0.92;
+  requestAnimationFrame(drawOrb);
+}
+requestAnimationFrame(drawOrb);
+
+// ---------------- page state ---------------------------------------------------------------------------
+function setState(s) {
+  state = s;
+  document.body.dataset.state = s;
+  stateEl.textContent = (STATES[s] || STATES.listening).text;
+}
+let captionTimer = null;
+function setCaption(who, text, fade = true) {
+  if (who === 'user') text = text.split(/\s+/).slice(-14).join(' ');   // the last few words are enough
+  if (!fade || caption.dataset.who === who && who === 'user') {
+    caption.dataset.who = who; caption.textContent = text; return;
+  }
+  clearTimeout(captionTimer);
+  caption.classList.add('out');
+  captionTimer = setTimeout(() => {
+    caption.dataset.who = who; caption.textContent = text; caption.classList.remove('out');
+  }, 220);
+}
+
+function bubble(cls) {
+  $('empty').hidden = true;
+  const el = document.createElement('div');
+  el.className = 'msg ' + cls;
+  el.append(document.createElement('div'));
+  drawer.appendChild(el);
+  drawer.scrollTop = drawer.scrollHeight;
+  return el;
+}
+
+function setSidebar(open) {
+  drawer.dataset.open = open;
+  document.body.classList.toggle('side-open', open);
+  $('history-toggle').setAttribute('aria-expanded', open);
+  $('history-toggle').textContent = open ? 'Hide conversation' : 'Conversation';
+  if (open) drawer.scrollTop = drawer.scrollHeight;
+}
+$('history-toggle').onclick = () => setSidebar(drawer.dataset.open !== 'true');
+$('history-close').onclick = () => setSidebar(false);
+addEventListener('keydown', (e) => e.key === 'Escape' && setSidebar(false));
+if (location.hash === '#conversation') setSidebar(true);
+
+// ---------------- audio + connection -------------------------------------------------------------------
+async function start({ withMic = true } = {}) {
+  const moduleUrl = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+  ctx = new AudioContext({ latencyHint: 'interactive' });                  // playback at full quality
+  await ctx.audioWorklet.addModule(moduleUrl);
+  // Noise suppression off: it smears speech and hurts recognition; Whisper copes with room noise by itself.
+  mic = withMic ? await navigator.mediaDevices.getUserMedia({ audio: {
+    echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1 } }) : null;
+  if (mic) {
+  // Capture in a 16 kHz context so the browser resamples properly; fall back if unsupported.
+  try {
+    ctxIn = new AudioContext({ sampleRate: 16000, latencyHint: 'interactive' });
+    await ctxIn.audioWorklet.addModule(moduleUrl);
+    cap = new AudioWorkletNode(ctxIn, 'capture');
+    ctxIn.createMediaStreamSource(mic).connect(cap);
+  } catch (err) {
+    console.warn('16 kHz capture unavailable, resampling in the page', err);
+    ctxIn = null;
+    cap = new AudioWorkletNode(ctx, 'capture');
+    ctx.createMediaStreamSource(mic).connect(cap);
+  }
+  }
+  player = new AudioWorkletNode(ctx, 'player', { outputChannelCount: [1] });
+  await routeOutputThroughCall(player);
+
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
+  if (cap) cap.port.onmessage = (e) => {
+    if (ws.readyState === 1) ws.send(e.data.pcm);
+    micLevel = Math.max(micLevel, e.data.level);
+  };
+  player.port.onmessage = (e) => {
+    if (e.data.level !== undefined) { botLevel = Math.max(botLevel, e.data.level); return; }
+    if (e.data.id) onPlayed(e.data.id, e.data.played);
+    if (e.data.id && ws.readyState === 1) ws.send(JSON.stringify({ type: 'played', id: e.data.id, samples: e.data.played }));
+  };
+  const opened = new Promise((res) => (ws.onopen = () => {
+    $('conn').dataset.on = true; $('conn-text').textContent = mic ? 'Connected' : 'Connected (typing only)'; res();
+  }));
+  const sock = ws;
+  ws.onclose = () => {
+    if (ws !== sock) return;   // an older connection closing
+    $('conn').dataset.on = false; $('conn-text').textContent = 'Not connected'; stop();
+  };
+  ws.onmessage = (e) => (typeof e.data === 'string' ? onJson(JSON.parse(e.data)) : onAudio(e.data));
+  running = true;
+  await opened;
+  talk.setAttribute('aria-label', 'Stop talking with Guruji');
+  setState('listening');
+}
+
+// Play Guruji through a local WebRTC call: browsers always feed call audio to their echo canceller,
+// which stops him hearing his own voice through speakers. Falls back to direct output.
+let pcs = [];
+async function routeOutputThroughCall(node) {
+  try {
+    const dest = ctx.createMediaStreamDestination();
+    node.connect(dest);
+    const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+    pcs = [a, b];
+    a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate);
+    b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate);
+    const el = new Audio(); el.autoplay = true;
+    const gotTrack = new Promise((res) => (b.ontrack = (e) => { el.srcObject = e.streams[0]; el.play(); res(); }));
+    dest.stream.getTracks().forEach((t) => a.addTrack(t, dest.stream));
+    const offer = await a.createOffer();
+    await a.setLocalDescription(offer);
+    await b.setRemoteDescription(offer);
+    const answer = await b.createAnswer();
+    answer.sdp = answer.sdp.replace('useinbandfec=1', 'useinbandfec=1; stereo=0; maxaveragebitrate=96000');
+    await b.setLocalDescription(answer);
+    await a.setRemoteDescription(answer);
+    await Promise.race([gotTrack, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]);
+  } catch (err) {
+    console.warn('echo-safe output unavailable, playing directly', err);
+    node.connect(ctx.destination);
+  }
+}
+
+function stop() {
+  pcs.forEach((p) => p.close()); pcs = [];
+  running = false;
+  try { ws && ws.close(); } catch {}
+  mic && mic.getTracks().forEach((t) => t.stop());
+  mic = null; cap = null;
+  ctx && ctx.close(); ctx = null; ws = null;
+  ctxIn && ctxIn.close(); ctxIn = null;
+  talk.setAttribute('aria-label', 'Start talking with Guruji');
+  setState('idle');
+}
+
+// ---------------- captions that follow the voice ------------------------------------------------------
+// Text arrives before its audio is heard (sentences are made faster than spoken), so each sentence is tied to
+// the audio samples it covers and shown only when the player reaches them, revealing words as he says them.
+const segs = {}, queued = {}, pendingText = {};
+let liveSeg = null;
+
+function onAudio(buf) {
+  const id = new DataView(buf).getUint32(0, true);
+  if (stopped.has(id)) return;
+  const pcm = new Int16Array(buf, 4), f = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+  if (id && pendingText[id] !== undefined) {
+    const start = queued[id] || 0;
+    (segs[id] ||= []).push({ id, start, end: start + f.length, text: pendingText[id] });
+    delete pendingText[id];
+  }
+  if (id) queued[id] = (queued[id] || 0) + f.length;
+  player.port.postMessage({ id, push: f }, [f.buffer]);
+}
+
+function onPlayed(id, played) {
+  if (stopped.has(id)) return;
+  for (const seg of segs[id] || []) {
+    if (!seg.started && played >= seg.start) {
+      seg.started = true;
+      const b = botBubbles[id] || (botBubbles[id] = bubble('bot'));
+      b.firstChild.textContent = (b.firstChild.textContent + ' ' + seg.text).trim();
+      // A phrase that continues the same sentence joins the caption if it still fits in two lines.
+      const prev = liveSeg && liveSeg.id === id && caption.dataset.who === 'bot' ? caption.textContent : '';
+      const continues = prev && !/[.?!।॥]["”']?$/.test(prev.trim()) && prev.length + seg.text.length < 95;
+      liveSeg = seg;
+      continues ? appendWords(seg) : showSentence(seg);
+    }
+  }
+  if (liveSeg && liveSeg.id === id && caption.dataset.who === 'bot' && !caption.classList.contains('out')) {
+    caption.querySelectorAll('.w').forEach((w) => w.classList.toggle('on', played >= +w.dataset.at));
+    // a long sentence: drop words already said from the top so the current word stays in view
+    let trimmed = false;
+    for (let w = caption.querySelector('.w'); w && w.classList.contains('on') &&
+         caption.scrollHeight > caption.clientHeight + 2; w = caption.querySelector('.w')) {
+      while (caption.firstChild !== w) caption.firstChild.remove();   // old ellipsis and spaces
+      w.remove(); trimmed = true;
+    }
+    if (trimmed) caption.prepend('… ');
+  }
+}
+
+function wordSpans(seg, lead) {
+  const words = seg.text.split(/\s+/).filter(Boolean);
+  const speech = (seg.end - seg.start) * 0.85;               // the tail of each chunk is a pause
+  return words.flatMap((word, i) => {
+    const w = document.createElement('span');
+    w.className = 'w'; w.textContent = word;
+    w.dataset.at = seg.start + speech * i / words.length;    // when this word is heard
+    return i || lead ? [' ', w] : [w];
+  });
+}
+function appendWords(seg) { caption.append(...wordSpans(seg, true)); }
+
+function showSentence(seg) {
+  clearTimeout(captionTimer);
+  const fill = () => {
+    caption.dataset.who = 'bot';
+    caption.replaceChildren(...wordSpans(seg, false));
+    caption.classList.remove('out');
+  };
+  if (caption.dataset.who !== 'bot' || !caption.textContent) return fill();
+  caption.classList.add('out');
+  captionTimer = setTimeout(fill, 160);
+}
+
+function onJson(m) {
+  if (m.type === 'state') setState(m.state);
+  else if (m.type === 'user') {
+    if (!m.text) return;
+    setCaption('user', m.text);
+    if (!userBubble) userBubble = bubble('user');
+    userBubble.firstChild.textContent = m.text;
+    if (m.final) userBubble = null;
+  }
+  else if (m.type === 'bot') {
+    userBubble = null;
+    pendingText[m.id] = m.text;   // shown when its audio is actually heard (see onPlayed)
+  }
+  else if (m.type === 'bot_cut') {
+    const b = botBubbles[m.id];
+    if (!b) return;
+    b.firstChild.textContent = m.text.replace(/—$/, '');
+    const note = document.createElement('span');
+    note.className = 'cut'; note.textContent = ' (you interrupted)';
+    b.firstChild.append(note);
+  }
+  else if (m.type === 'stop') { stopped.add(m.id); player.port.postMessage({ stop: m.id }); }
+  else if (m.type === 'gain') player.port.postMessage({ gain: m.value });
+  else if (m.type === 'metric') {
+    lats.push(m.response_ms);
+    $('m-resp').textContent = (m.response_ms / 1000).toFixed(1) + ' s';
+  }
+  else if (m.type === 'error') stateEl.textContent = m.text;
+}
+
+$('typed').oninput = () => $('composer').classList.toggle('has-text', !!$('typed').value.trim());
+$('composer').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('typed').value.trim();
+  if (!text) return;
+  try {
+    if (!running) await start({ withMic: false });     // typing works without a microphone
+  } catch (err) { stateEl.textContent = `Could not connect: ${err.message}`; return; }
+  ws.send(JSON.stringify({ type: 'text', text }));
+  $('typed').value = ''; $('composer').classList.remove('has-text');
+};
+
+talk.onclick = () => (running && mic ? stop() : (running && stop(), start()).catch((err) => {
+  stop();
+  stateEl.textContent = err.name === 'NotAllowedError'
+    ? 'Microphone is blocked. Allow it in the address bar, then tap again.'
+    : `Could not start: ${err.message}`;
+}));
+</script>
+</body>
+</html>

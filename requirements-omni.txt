@@ -1,0 +1,5 @@
+# OmniVoice environment (.venv-omni). torch is installed first by scripts/setup.py with the right CUDA build.
+omnivoice>=0.2
+soundfile>=0.12
+numpy>=1.26
+huggingface_hub>=0.24

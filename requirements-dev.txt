@@ -1,0 +1,3 @@
+-r requirements.txt
+pytest>=8
+sanotts>=0.7   # only for tests/replay.py's synthetic test voices, and as a tiny robotic fallback voice

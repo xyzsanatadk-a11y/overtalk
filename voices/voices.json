@@ -1,0 +1,10 @@
+{
+  "voices": {
+    "guruji": {
+      "name": "Guruji",
+      "file": "guruji.wav",
+      "transcript": "क्या आप जानते हैं कि आपका दिमाग ज़्यादातर फ़ैसले आपके सोचने से पहले ही ले लेता है? आइए, आसान शब्दों में समझते हैं कि यह कैसे होता है।",
+      "about": "Synthetic voice designed with OmniVoice (\"male, middle-aged, moderate pitch\"); not a real person."
+    }
+  }
+}

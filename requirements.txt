@@ -1,0 +1,16 @@
+# The engine (python -m engine). OmniVoice, the voice, lives in its own environment: see scripts/setup.py.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+websockets>=13
+httpx>=0.27
+numpy>=2.0
+scipy>=1.13
+soundfile>=0.12
+sherpa-onnx>=1.10
+onnxruntime>=1.18
+faster-whisper>=1.1
+transformers>=4.45
+huggingface_hub>=0.24
+# GPU Whisper on Windows/Linux with an NVIDIA card (skipped elsewhere; Whisper then runs on the CPU)
+nvidia-cublas-cu12; sys_platform != "darwin"
+nvidia-cudnn-cu12>=9,<10; sys_platform != "darwin"

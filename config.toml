@@ -1,0 +1,48 @@
+# Settings. To change something on your machine only, put it in config.local.toml (same sections);
+# that file is ignored by git.
+
+[brain]
+# qwen3.5:4b = smartest (needs ~3.3 GB). qwen3.5:2b-q4_K_M = lighter machines (weaker Hindi).
+model = "qwen3.5:4b"
+ollama_url = "http://127.0.0.1:11434"
+temperature = 0.7
+max_tokens = 160
+history_messages = 16
+
+[mouth]
+# "omnivoice" = human, expressive (GPU, ~0.5 s per sentence). "sanotts" = tiny CPU fallback, robotic.
+engine = "omnivoice"
+omni_python = ""           # empty = .venv-omni made by scripts/setup.py (or $OMNIVOICE_PYTHON)
+omni_library = "voices/voices.json"
+omni_voice = "guruji"      # one cloned voice speaks Hindi, Nepali and English
+omni_speed = 0.8           # calm mentor pace
+omni_steps = 8             # 8 = fast; 16 = a bit richer, ~2x slower
+voice = "hi-nano"          # sanoTTS voice (fallback)
+
+[ears]
+asr_dir = "models/asr/320ms"
+vad_model = "models/silero_vad.onnx"
+vad_threshold = 0.5
+turn_model = "models/turn/smart-turn-v3.2-cpu.onnx"
+# Whisper reads each finished turn (Hindi, English, Hinglish). device = "cuda" or "cpu".
+final_model = "large-v3-turbo"
+final_device = "cuda"
+final_compute = "int8_float16"
+threads = 2
+
+[floor]
+# all times in ms; see engine/floor.py Params for meaning
+start_ms = 80
+release_sure_ms = 200
+release_unsure_ms = 450
+hard_cap_ms = 1200
+bc_chance = 0.6
+
+[server]
+host = "127.0.0.1"
+port = 8765
+
+[privacy]
+# Everything runs on this computer; nothing is sent anywhere. Set true to keep each sentence you say
+# (audio + transcript) in out/turns/, which helps debug recognition.
+save_recordings = false

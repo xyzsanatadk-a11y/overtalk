@@ -1,0 +1,13 @@
+# environments
+.venv/
+.venv-omni/
+__pycache__/
+.pytest_cache/
+
+# downloaded models and run output (recordings of your voice are saved in out/turns)
+models/
+out/
+
+# your own machine's settings
+config.local.toml
+.env
